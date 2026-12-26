@@ -10,7 +10,7 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html { overflow-x: hidden; } body { min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 16px/24px -apple-system, Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 20px; transition: background .4s, color .4s; }
 h1 { font: 600 clamp(28px, 5vw, 44px)/1.1 ui-serif, Georgia, serif; letter-spacing: -.02em; text-align: center; } header p { color: var(--ink2); text-align: center; margin-top: 10px; }
-#stage { position: relative; width: 100%; flex: 1; min-height: 300px; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; } canvas:active { cursor: grabbing; }
+#stage { position: relative; width: 100%; flex: 1; min-height: 280px; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; } canvas:active { cursor: grabbing; }
 .panel { width: min(440px, 100%); display: grid; gap: 14px; } .row { display: flex; gap: 10px; } label { display: flex; font-weight: 600; } output { margin-left: auto; color: var(--ink2); font-weight: 400; font-variant-numeric: tabular-nums; }
 input { appearance: none; -webkit-appearance: none; width: 100%; height: 32px; background: none; cursor: pointer; }
 input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%)); } input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); } input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
