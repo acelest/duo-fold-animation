@@ -55,10 +55,21 @@ Every setting is in `pose()`, at the end of [fold.js](fold.js).
 
 The two screens are drawn by [tools/textures.mjs](tools/textures.mjs), which also explains how to use your own icons.
 
-## Credits and licence
+## Thanks
+
+When the iPhone Duo came out, everyone wanted to recreate its unfold effect, and many people shared how they did it. This is one more version, free, so that anyone can use it. It exists because of them:
+
+- **[Mac Duo](https://github.com/sumimakito/Mac-Duo)** by Makito (Apache 2.0). The idea behind this one: the picture stays flat behind the glass.
+- **[Why the iPhone Duo fold animation works](https://empirical.health/blog/why-iphone-duo-fold-animation-works)** by Empirical Health. The best explanation of the effect.
+- **[DuoLikeAnimation](https://github.com/elijah-semyonov/DuoLikeAnimation)** by Elijah Semyonov (MIT). The same illusion on a normal iPhone, when you tilt it.
+- **[Duo Fold Live](https://github.com/joeconsorti/duo-fold-live)** (MIT). The effect on a real Galaxy Z Fold, following its hinge.
+- **[duo_motion](https://github.com/bhx20/duo_motion)** (Apache 2.0) for Flutter, and **[DuoKit](https://github.com/arjunkshah12345-hash/duokit)** (MIT) for SwiftUI and the web.
+
+Made one too? Open an issue and I will add it.
+
+## Licence
 
 - The code is under the [MIT licence](LICENSE).
-- The idea of a picture that stays flat behind the glass comes from [Mac Duo](https://github.com/sumimakito/Mac-Duo) by Makito (Apache 2.0).
 - The drawn icons in `tools/icons` are from [Lucide](https://lucide.dev) (ISC licence).
 - **The app icons in `textures` and `media` belong to Apple** and are not covered by the MIT licence. They are here to show the effect: use your own screens in your project.
 
