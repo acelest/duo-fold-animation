@@ -2,6 +2,8 @@
 
 The iPhone Duo unfold effect, recreated in one shader: frosted glass, and a crease that really curves. It runs in the browser, with no library and no 3D model.
 
+Made by [Aubin Djou](https://acelest.dev), co-developed with [Claude](https://claude.com/claude-code).
+
 ![A foldable phone opens, its icons come into focus, it changes look, then closes](media/fold.gif)
 
 ## Try it
