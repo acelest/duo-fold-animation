@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Foldable phone animation: the unfold effect in one shader</title>
+<meta name="description" content="A foldable phone that opens in the browser, with frosted glass and a real curved crease. One WebGL shader, also in SkSL for React Native Skia. Free, MIT.">
+<style>
+:root { --bg: #f3efea; --ink: #1d1d1f; --ink2: #77716b; --line: #d8d1c9; --accent: #c4561f; --on: #fff; --card: #fff; }
+:root[data-night] { --bg: #12100e; --ink: #f3ebe3; --ink2: #a39587; --line: #3a302a; --accent: #f08a4b; --on: #1a120c; --card: #2a221d; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html { overflow-x: hidden; } body { min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 16px/24px -apple-system, Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 20px; transition: background .4s, color .4s; }
+h1 { font: 600 clamp(28px, 5vw, 44px)/1.1 ui-serif, Georgia, serif; letter-spacing: -.02em; text-align: center; } header p { color: var(--ink2); text-align: center; margin-top: 10px; }
+#stage { position: relative; width: 100%; flex: 1; min-height: 300px; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; } canvas:active { cursor: grabbing; }
+.panel { width: min(440px, 100%); display: grid; gap: 14px; } .row { display: flex; gap: 10px; } label { display: flex; font-weight: 600; } output { margin-left: auto; color: var(--ink2); font-weight: 400; font-variant-numeric: tabular-nums; }
+input { appearance: none; -webkit-appearance: none; width: 100%; height: 32px; background: none; cursor: pointer; }
+input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--line) var(--p, 0%)); } input::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); } input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.28); } input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgba(0,0,0,.28); }
+button { flex: 1; min-height: 46px; border: 0; border-radius: 23px; font: 600 16px/20px inherit; font-family: inherit; font-size: 16px; font-weight: 600; background: var(--card); color: var(--ink); cursor: pointer; } #replay { background: var(--accent); color: var(--on); }
+.hint { text-align: center; color: var(--ink2); font-size: 15px; } a { color: inherit; }
+.film header, .film .panel { display: none; } .film { padding: 0; } .film * { transition: none !important; }
+</style>
+<body>
+<header><h1>A phone that unfolds</h1><p>One shader. Frosted glass, and a crease that really curves.</p></header>
+<div id="stage"><canvas aria-label="A drawn foldable phone. Drag to fold it, tap to open or close it."></canvas></div>
+<div class="panel">
+  <div><label for="angle">Hinge <output>0°</output></label><input id="angle" type="range" min="0" max="180" value="0"></div>
+  <div class="row"><button id="replay">Replay</button><button id="look">New look</button><button id="night">Night</button></div>
+  <p class="hint">Drag the phone, it folds under your finger.</p>
+</div>
+<script src="fold.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), canvas = $('canvas'), range = $('input'), clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+const ease = (x1, y1, x2, y2) => (x) => { let a = 0, b = 1, t = x; for (let i = 0; i < 24; i++) { 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3 < x ? (a = t) : (b = t); t = (a + b) / 2; } return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3; };
+// critically damped spring: no bounce
+const spring = (s, to, w, dt) => { s.v += (w * w * (to - s.x) - 2 * w * s.v) * dt; s.x += s.v * dt; };
+
+// the story, in milliseconds: open, change look with a small fold, close
+const T = { open: 700, opened: 3000, flap: 4300, flapped: 5600, close: 6900, closed: 8500, wipe: 8750, end: 9500 };
+const OPEN = ease(0.45, 0.08, 0.35, 1), CLOSE = ease(0.45, 0.06, 0.35, 1), SOFT = ease(0.45, 0, 0.2, 1);
+const PEAK = 0.37; // where hump() is highest: the fog hides the change of picture
+const hump = (x) => (x <= 0 || x >= 1 ? 0 : Math.sin(Math.PI * SOFT(x)) ** 1.4), part = (t, a, b) => (t - a) / (b - a);
+const angleAt = (t) => t < T.open ? 0 : t < T.opened ? 180 * OPEN(part(t, T.open, T.opened)) : t < T.close ? 180 - 58 * hump(part(t, T.flap, T.flapped)) : t < T.closed ? 180 * (1 - CLOSE(part(t, T.close, T.closed))) : 0;
+const lags = (() => { const s = { x: 0, v: 0 }, out = []; for (let ms = 0; ms <= T.end; ms += 4) { spring(s, angleAt(ms), 13, 0.004); out.push(s.x); } return out; })();
+
+const LOOKS = ['color', 'clear', 'tinted'], textures = {};
+for (const theme of ['day', 'night']) for (const look of LOOKS) for (const screen of ['closed', 'open']) textures[`${screen}-${look}-${theme}`] = `textures/${screen}-${look}-${theme}.jpg`;
+let fold, night = false, look = 0, auto = true, clock = 0, last = 0, change = null, detail = 1, slow = 0;
+const hand = { x: 0, v: 0, to: 0, w: 18 }, lag = { x: 0, v: 0 }, lean = { x: 0, v: 0, to: 0 };
+
+function show(angle, late, style, fog = 0, pitch = 0) {
+  const end = `-${LOOKS[style]}-${night ? 'night' : 'day'}`, unit = Math.min(canvas.width / 1060, canvas.height / 830);
+  fold.draw(angle, late, unit, { closed: 'closed' + end, open: 'open' + end, night, fog, pitch });
+  range.value = angle; range.style.setProperty('--p', angle / 1.8 + '%'); $('output').textContent = Math.round(angle) + '°';
+}
+function seek(t) {
+  const style = t > T.flap + PEAK * (T.flapped - T.flap) && t < T.wipe + PEAK * (T.end - 150 - T.wipe) ? 1 : 0;
+  show(angleAt(t), lags[Math.min(Math.round(t / 4), lags.length - 1)], style, 0.55 * hump(part(t, T.flap, T.flapped)) + hump(part(t, T.wipe, T.end - 150)));
+}
+const fit = () => { const r = Math.min(3, devicePixelRatio || 1) * detail; canvas.width = Math.round(canvas.clientWidth * r); canvas.height = Math.round(canvas.clientHeight * r); };
+function frame(now) {
+  const dt = Math.min(now - last, 400); last = now;
+  // slow machine: skip frames, then draw with less detail, but keep the gesture at the right speed
+  slow = dt > 30 ? slow + 1 : Math.max(0, slow - 1); if (slow > 12 && detail > 0.4) { detail *= 0.75; slow = 0; fit(); }
+  if (auto) { clock = (clock + dt) % T.end; seek(clock); }
+  else {
+    const n = Math.ceil(dt / 3); for (let i = 0; i < n; i++) { const h = dt / n / 1000; spring(hand, hand.to, hand.w, h); spring(lag, hand.x, 13, h); spring(lean, lean.to, 14, h); }
+    let fog = 0, flap = 0;
+    if (change) { change.t += dt / (change.flap ? 1150 : 700); if (change.t > PEAK && !change.done) { change.done = true; look = (look + 1) % LOOKS.length; } fog = (change.flap ? 0.55 : 1) * hump(change.t); flap = change.flap * hump(change.t); if (change.t >= 1) change = null; }
+    show(clamp(hand.x - flap, 0, 180), clamp(lag.x - flap, 0, 180), look, fog, lean.x);
+  }
+  requestAnimationFrame(frame);
+}
+const take = () => { if (auto) { hand.x = hand.to = lag.x = +range.value; hand.v = lag.v = 0; } auto = false; };
+const settle = () => { hand.w = 9; hand.to = hand.to > 90 ? 180 : 0; lean.to = 0; };
+range.oninput = () => { const v = +range.value; take(); hand.w = 30; hand.to = v; };
+canvas.onpointerdown = (e) => {
+  take(); canvas.setPointerCapture(e.pointerId); const x0 = e.clientX, y0 = e.clientY, a0 = hand.x; let moved = 0; hand.w = 34;
+  canvas.onpointermove = (m) => { moved = Math.max(moved, Math.hypot(m.clientX - x0, m.clientY - y0)); hand.to = clamp(a0 - (m.clientX - x0) * 0.6, 0, 180); lean.to = clamp((m.clientY - y0) * 0.1, -13, 13); };
+  canvas.onpointerup = canvas.onpointercancel = () => { canvas.onpointermove = canvas.onpointerup = canvas.onpointercancel = null; if (moved < 6) hand.to = a0 > 90 ? 0 : 180; settle(); };
+};
+$('#replay').onclick = () => { clock = 0; look = 0; change = null; auto = true; };
+$('#look').onclick = () => { if (change) return; if (auto) { look = clock > T.flap + PEAK * (T.flapped - T.flap) && clock < T.wipe ? 1 : 0; take(); settle(); } change = { t: 0, flap: hand.to > 90 ? 58 : 0 }; };
+$('#night').onclick = (e) => { night = !night; document.documentElement.toggleAttribute('data-night', night); e.target.textContent = night ? 'Day' : 'Night'; };
+addEventListener('resize', fit);
+const ready = (async () => {
+  if (location.hash === '#film') document.body.classList.add('film'); fit();
+  fold = await createFold(canvas, textures);
+  if (!fold) { $('.hint').textContent = 'This browser has no WebGL 2, so the phone cannot be drawn.'; return; }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { auto = false; hand.x = hand.to = lag.x = 180; }
+  if (location.hash !== '#film') requestAnimationFrame((n) => { last = n; frame(n); });
+})();
+</script>
